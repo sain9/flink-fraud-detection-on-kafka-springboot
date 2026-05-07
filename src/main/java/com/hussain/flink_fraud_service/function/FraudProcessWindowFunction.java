@@ -7,13 +7,15 @@ import org.apache.flink.streaming.api.windowing.windows.TimeWindow;
 import org.apache.flink.util.Collector;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public class FraudProcessWindowFunction
-        extends ProcessWindowFunction<
-        OrderRequestEvent,
-        FraudEvent,
-        String,
-        TimeWindow> {
+        extends ProcessWindowFunction<OrderRequestEvent, FraudEvent, String, TimeWindow> {
+
+    private static final DateTimeFormatter IST_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                    .withZone(ZoneId.of("Asia/Kolkata"));
 
     @Override
     public void process(
@@ -23,20 +25,19 @@ public class FraudProcessWindowFunction
             Collector<FraudEvent> out) {
 
         int count = 0;
-
         for (OrderRequestEvent ignored : elements) {
             count++;
         }
 
         if (count >= 3) {
+            // Get current time in IST
+            String istTime = IST_FORMATTER.format(Instant.now());
 
-            FraudEvent fraudEvent = new FraudEvent(
+            out.collect(new FraudEvent(
                     username,
                     "3 successful transactions within 1 minute",
-                    Instant.now().toString()
-            );
-
-            out.collect(fraudEvent);
+                    istTime  // Now in "2026-05-07 18:57:00" format
+            ));
         }
     }
 }
